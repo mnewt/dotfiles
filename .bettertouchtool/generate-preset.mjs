@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
+
+import config from "./config.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const output = resolve(here, "dotfiles-unified.bttpreset");
@@ -48,7 +51,6 @@ const ACTION_KEY = {
 };
 
 const HYPER = MOD.control | MOD.option | MOD.command;
-const HYPER_SHIFT = HYPER | MOD.shift;
 
 function uuid(seed) {
   const h = createHash("sha256").update(`dotfiles-btt:${seed}`).digest("hex").slice(0, 32).split("");
@@ -131,17 +133,8 @@ function remapShortcuts(name, fromKey, mandatory, optional, to, group = "global"
   });
 }
 
-const excludedBundlePatterns = [
-  "^org\\.gnu\\.Emacs$", "^org\\.gnu\\.Aquamacs", "^org\\.pqrs\\.unknownapp\\.conkeror$",
-  "^com\\.microsoft\\.rdc", "^net\\.sf\\.cord$", "^com\\.thinomenon\\.RemoteDesktopConnection$",
-  "^com\\.itap-mobile\\.qmote$", "^com\\.nulana\\.remotixmac$", "^com\\.p5sys\\.jump\\.mac\\.viewer",
-  "^com\\.teamviewer\\.TeamViewer$", "^com\\.vmware\\.", "^com\\.2X\\.Client\\.Mac$",
-  "^com\\.apple\\.Terminal$", "^com\\.googlecode\\.iterm2$", "^co\\.zeit\\.hyper",
-  "^io\\.alacritty$", "^net\\.kovidgoyal\\.kitty$", "^org\\.vim\\.", "^com\\.qvacua\\.VimR$",
-  "^com\\.parallels\\.", "^org\\.virtualbox\\.app\\.VirtualBoxVM$", "^org\\.x\\.X11$",
-  "^com\\.apple\\.x11$", "^org\\.macosforge\\.xquartz\\.X11$", "^org\\.macports\\.X11$",
-  "^com\\.sublimetext\\.", "^com\\.microsoft\\.VSCode$",
-];
+const excludedBundlePatterns = config.editing.excludedBundlePatterns;
+for (const pattern of excludedBundlePatterns) new RegExp(pattern);
 
 function conditionalRemapAction(passThrough, replacement) {
   const source = `
@@ -207,39 +200,18 @@ function stepResize(name, axis, amount) {
   });
 }
 
-const caffeinateLabel = "com.mnewt.bettertouchtool.caffeinate";
-const caffeinateIndicatorLabel = "com.mnewt.bettertouchtool.caffeinate-indicator";
-const caffeinateIndicatorBinary = resolve(here, "caffeinate-indicator");
-const caffeinateToggleScript = `label="${caffeinateLabel}"
-service="gui/\${UID}/$label"
-indicator_label="${caffeinateIndicatorLabel}"
-indicator_service="gui/\${UID}/$indicator_label"
-indicator_binary="${caffeinateIndicatorBinary}"
-if /bin/launchctl print "$service" >/dev/null 2>&1; then
-  /bin/launchctl remove "$label"
-  /bin/launchctl remove "$indicator_label" >/dev/null 2>&1 || true
-  osascript -e 'display notification "Sleep enabled" with title "BetterTouchTool"'
-else
-  /bin/launchctl submit -l "$label" -- /usr/bin/caffeinate -dimsu
-  if /bin/launchctl print "$service" >/dev/null 2>&1; then
-    /bin/launchctl remove "$indicator_label" >/dev/null 2>&1 || true
-    /bin/launchctl submit -l "$indicator_label" -- "$indicator_binary"
-    if /bin/launchctl print "$indicator_service" >/dev/null 2>&1; then
-      osascript -e 'display notification "Sleep disabled" with title "BetterTouchTool"'
-    else
-      osascript -e 'display notification "Sleep disabled, but indicator failed" with title "BetterTouchTool"'
-    fi
-  else
-    osascript -e 'display notification "Could not start caffeinate" with title "BetterTouchTool"'
-    exit 1
-  fi
-fi`;
-
 function caffeinateToggleAction() {
+  // Keep shell logic independently readable; embed it so the preset has no runtime script dependency.
+  const script = readFileSync(resolve(here, "toggle-caffeinate.sh"), "utf8");
+  const binary = resolve(here, "caffeinate-indicator");
   return action(206, {
     BTTShellTaskActionConfig: "/bin/bash:::-c:::-:::",
-    BTTShellTaskActionScript: caffeinateToggleScript,
+    BTTShellTaskActionScript: `set -- ${shellQuote(binary)}\n${script}`,
   });
+}
+
+function shellQuote(value) {
+  return "'" + value.replaceAll("'", "'\\''") + "'";
 }
 
 function keySequence(name, secondKey, replacement, releaseControlBetween = false) {
@@ -297,61 +269,41 @@ capsLockHyper.BTTShortcutKeyboardType = 2302;
 capsLockHyper.BTTActionCategoryHyperKeyRelease = [{ ...action(189), BTTActionCategory: 5 }];
 global.push(capsLockHyper);
 
-global.push(
-  shortcut("Alfred replacement: toggle BTT Launcher", KEY.space, MOD.option, action(596, {
-    BTTAdditionalActionData: { BTTActionLauncherID: "dotfiles-main", BTTActionLauncherShortcut: "cmd+p" },
-  })),
-  shortcut("Open System Settings", KEY.comma, HYPER, launch("/System/Applications/System Settings.app")),
-  shortcut("Open Finder", KEY.period, HYPER, launch("/System/Library/CoreServices/Finder.app")),
-  shortcut("Open Emacs", KEY.e, HYPER, launch("/Applications/Emacs.app")),
-  shortcut("Open Mail", KEY.m, HYPER, launch("/System/Applications/Mail.app")),
-  shortcut("Open Microsoft Outlook", KEY.n, HYPER, launch("/Applications/Microsoft Outlook.app")),
-  shortcut("Open Messages", KEY.b, HYPER, launch("/System/Applications/Messages.app")),
-  shortcut("Open Calendar", KEY.c, HYPER, launch("/System/Applications/Calendar.app")),
-  shortcut("Open 1Password", KEY.p, HYPER, launch("/Applications/1Password.app")),
-  shortcut("Open Firefox", KEY.f, HYPER, launch("/Applications/Firefox.app")),
-  shortcut("Open Terminal", KEY.t, HYPER, launch("/System/Applications/Utilities/Terminal.app")),
-  shortcut("Open Microsoft To Do", KEY.u, HYPER, launch("/Applications/Microsoft To Do.app")),
-  shortcut("Open Microsoft Teams", KEY.y, HYPER, launch("/Applications/Microsoft Teams.app")),
-  shortcut("Open Microsoft Word", KEY.w, HYPER, launch("/Applications/Microsoft Word.app")),
-  shortcut("Open Microsoft Excel", KEY.r, HYPER, launch("/Applications/Microsoft Excel.app")),
-  shortcut("Open Jump Desktop", KEY.j, HYPER, launch("/Applications/Jump Desktop.app")),
-  shortcut("Open Cisco AnyConnect", KEY.h, HYPER, launch("/Applications/Cisco/Cisco AnyConnect Secure Mobility Client.app")),
-  shortcut("Open Safari", KEY.s, HYPER, launch("/Applications/Safari.app")),
-  shortcut("Open Google Chrome", KEY.k, HYPER, launch("/Applications/Google Chrome.app")),
-  shortcut("Open ChatGPT", KEY.g, HYPER, launch("/Applications/ChatGPT.app")),
-  shortcut("Open Preview", KEY.l, HYPER, launch("/System/Applications/Preview.app")),
-  shortcut("Open Obsidian", KEY.o, HYPER, launch("/Applications/Obsidian.app")),
-  shortcut("Open Visual Studio Code", KEY.x, HYPER, launch("/Applications/Visual Studio Code.app")),
-  shortcut("Window: left half", KEY.left, HYPER, action(19)),
-  shortcut("Window: right half", KEY.right, HYPER, action(20)),
-  shortcut("Window: top half", KEY.up, HYPER, action(96)),
-  shortcut("Window: bottom half", KEY.down, HYPER, action(95)),
-  shortcut("Window: maximize", KEY.f, HYPER_SHIFT, action(21)),
-  shortcut("Window: restore previous frame", KEY.z, HYPER, action(84)),
-  shortcut("Window: center (replaces grid snap)", KEY.semicolon, HYPER, action(97)),
-  shortcut("Windows: arrange four (replaces snap all)", KEY.quote, HYPER, action(322)),
-  shortcut("Window: thinner via H", KEY.h, HYPER_SHIFT, stepResize("Thinner", "width", -100 / 18)),
-  shortcut("Window: taller via J", KEY.j, HYPER_SHIFT, stepResize("Taller", "height", 100 / 18)),
-  shortcut("Window: shorter via K", KEY.k, HYPER_SHIFT, stepResize("Shorter", "height", -100 / 18)),
-  shortcut("Window: wider via L", KEY.l, HYPER_SHIFT, stepResize("Wider", "width", 100 / 18)),
-  shortcut("Window: widen 5.56%", KEY.equal, HYPER, stepResize("Wider", "width", 100 / 18)),
-  shortcut("Window: narrow 5.56%", KEY.minus, HYPER, stepResize("Narrower", "width", -100 / 18)),
-  shortcut("Window: taller 5.56%", KEY.equal, HYPER_SHIFT, stepResize("Taller", "height", 100 / 18)),
-  shortcut("Window: shorter 5.56%", KEY.minus, HYPER_SHIFT, stepResize("Shorter", "height", -100 / 18)),
-  shortcut("System: toggle dark mode", KEY.t, HYPER_SHIFT, action(197)),
-  shortcut("BetterTouchTool: restart", KEY.r, HYPER_SHIFT, action(55)),
-  shortcut("BetterTouchTool: open settings", KEY.comma, HYPER_SHIFT, action(105)),
-  shortcut("BetterTouchTool: open settings (former console)", KEY.backtick, HYPER, action(105)),
-  shortcut("Keyboard: show shortcut cheat sheet", KEY.slash, HYPER, action(254, {
+// BTT's numeric action IDs, field names, and legacy descriptions stay in this adapter.
+// Descriptions form part of the existing UUID seeds; preserve them during refactors.
+const actions = {
+  toggleLauncher: { name: "Alfred replacement: toggle BTT Launcher", build: () => action(596, {
+    BTTAdditionalActionData: { BTTActionLauncherID: config.launcher.id, BTTActionLauncherShortcut: config.launcher.searchShortcut },
+  }) },
+  leftHalf: { name: "Window: left half", build: () => action(19) },
+  rightHalf: { name: "Window: right half", build: () => action(20) },
+  topHalf: { name: "Window: top half", build: () => action(96) },
+  bottomHalf: { name: "Window: bottom half", build: () => action(95) },
+  maximize: { name: "Window: maximize", build: () => action(21) },
+  restore: { name: "Window: restore previous frame", build: () => action(84) },
+  center: { name: "Window: center (replaces grid snap)", build: () => action(97) },
+  arrangeFour: { name: "Windows: arrange four (replaces snap all)", build: () => action(322) },
+  thinnerViaH: { name: "Window: thinner via H", build: () => stepResize("Thinner", "width", -100 / 18) },
+  tallerViaJ: { name: "Window: taller via J", build: () => stepResize("Taller", "height", 100 / 18) },
+  shorterViaK: { name: "Window: shorter via K", build: () => stepResize("Shorter", "height", -100 / 18) },
+  widerViaL: { name: "Window: wider via L", build: () => stepResize("Wider", "width", 100 / 18) },
+  widen: { name: "Window: widen 5.56%", build: () => stepResize("Wider", "width", 100 / 18) },
+  narrow: { name: "Window: narrow 5.56%", build: () => stepResize("Narrower", "width", -100 / 18) },
+  taller: { name: "Window: taller 5.56%", build: () => stepResize("Taller", "height", 100 / 18) },
+  shorter: { name: "Window: shorter 5.56%", build: () => stepResize("Shorter", "height", -100 / 18) },
+  toggleDarkMode: { name: "System: toggle dark mode", build: () => action(197) },
+  restartBTT: { name: "BetterTouchTool: restart", build: () => action(55) },
+  openBTTSettings: { name: "BetterTouchTool: open settings", build: () => action(105) },
+  openBTTConsole: { name: "BetterTouchTool: open settings (former console)", build: () => action(105) },
+  showCheatSheet: { name: "Keyboard: show shortcut cheat sheet", build: () => action(254, {
     BTTAdditionalActionData: {
       BTTActionHUDTitle: "Dotfiles shortcuts",
       BTTActionHUDDetail: "Hyper+letter app launchers  •  Hyper+arrows window halves  •  Hyper+⇧H/J/K/L resize\nHyper+⇧F maximize  •  Hyper+Z restore  •  Hyper+Q caffeinate  •  Hyper+⇧T dark mode",
       BTTActionHUDDuration: 5,
       BTTActionHUDBlur: true,
     },
-  })),
-  shortcut("Clipboard: type contents (paste-blocking workaround)", KEY.v, HYPER, action(172, {
+  }) },
+  typeClipboard: { name: "Clipboard: type contents (paste-blocking workaround)", build: () => action(172, {
     BTTAdditionalActionData: {
       BTTScriptType: 0,
       BTTAppleScriptUsePath: false,
@@ -359,77 +311,84 @@ global.push(
       BTTAppleScriptRunInBackground: false,
       BTTAppleScriptString: "set clipText to the clipboard as text\ntell application \"System Events\" to keystroke clipText",
     },
-  })),
-  shortcut("System: toggle caffeinate", KEY.q, HYPER, caffeinateToggleAction()),
-  shortcut("Fn+F3: Mission Control", KEY.f3, MOD.fn, action(7)),
-  shortcut("Fn+F4: Launchpad", KEY.f4, MOD.fn, action(115)),
-  shortcut("Fn+F5: keyboard illumination down", KEY.f5, MOD.fn, action(32)),
-  shortcut("Fn+F6: keyboard illumination up", KEY.f6, MOD.fn, action(31)),
-  shortcut("Fn+F9: next track", KEY.f9, MOD.fn, action(27)),
-  keySequence("Emacs C-x C-c: quit", "c", actionShortcut(["command"], KEY.q)),
-  keySequence("Emacs C-x C-c: quit", "c", actionShortcut(["command"], KEY.q), true),
-  keySequence("Emacs C-x C-f: open", "f", actionShortcut(["command"], KEY.o)),
-  keySequence("Emacs C-x C-f: open", "f", actionShortcut(["command"], KEY.o), true),
-  keySequence("Emacs C-x C-s: save", "s", actionShortcut(["command"], KEY.s)),
-  keySequence("Emacs C-x C-s: save", "s", actionShortcut(["command"], KEY.s), true),
-);
+  }) },
+  copyPath: { name: "Clipboard: copy active path or URL", build: () => action(280, {
+    BTTGenericActionConfig2: "com.bttuserplugin.swift.copypathaction",
+  }) },
+  toggleCaffeinate: { name: "System: toggle caffeinate", build: () => caffeinateToggleAction() },
+  missionControl: { name: "Fn+F3: Mission Control", build: () => action(7) },
+  launchpad: { name: "Fn+F4: Launchpad", build: () => action(115) },
+  keyboardLightDown: { name: "Fn+F5: keyboard illumination down", build: () => action(32) },
+  keyboardLightUp: { name: "Fn+F6: keyboard illumination up", build: () => action(31) },
+  nextTrack: { name: "Fn+F9: next track", build: () => action(27) },
+};
 
-const genericMappings = [
-  ["Emacs C-d: forward delete", KEY.d, ["control"], ["option"], [{ key: KEY.forwardDelete }]],
-  ["Emacs C-h: backspace", KEY.h, ["control"], ["option"], [{ key: KEY.backspace }]],
-  ["Emacs C-i: tab", KEY.i, ["control"], ["shift"], [{ key: KEY.tab }]],
-  ["Emacs C-m: return", KEY.m, ["control"], ["shift", "option"], [{ key: KEY.return }]],
-  ["Emacs C-b: left", KEY.b, ["control"], ["shift", "option"], [{ key: KEY.left }]],
-  ["Emacs C-f: right", KEY.f, ["control"], ["shift", "option"], [{ key: KEY.right }]],
-  ["Emacs C-n: down", KEY.n, ["control"], ["shift", "option"], [{ key: KEY.down }]],
-  ["Emacs C-p: up", KEY.p, ["control"], ["shift", "option"], [{ key: KEY.up }]],
-  ["Emacs C-v: page down", KEY.v, ["control"], ["shift"], [{ key: KEY.pageDown }]],
-  ["Emacs M-v: page up", KEY.v, ["option"], ["shift"], [{ key: KEY.pageUp }]],
-  ["Emacs M-b: previous word", KEY.b, ["option"], ["shift"], [{ key: KEY.left, modifiers: ["option"] }]],
-  ["Emacs M-f: next word", KEY.f, ["option"], ["shift"], [{ key: KEY.right, modifiers: ["option"] }]],
-  ["Emacs M-d: delete word", KEY.d, ["option"], [], [{ key: KEY.forwardDelete, modifiers: ["option"] }]],
-  ["Bash C-w: delete previous word", KEY.w, ["control"], [], [{ key: KEY.backspace, modifiers: ["option"] }]],
-  ["Bash C-u: delete to line start", KEY.u, ["control"], [], [
-    { key: KEY.left, modifiers: ["command", "shift"] }, { key: KEY.backspace },
-  ]],
-];
-
-for (const mapping of genericMappings) global.push(...conditionalRemapShortcuts(...mapping));
-global.push(
-  ...remapShortcuts("Emacs C-[: escape", KEY.openBracket, ["control"], [], [{ key: KEY.escape }]),
-  ...conditionalRemapShortcuts("Emacs C-g: escape", KEY.g, ["control"], [], [{ key: KEY.escape }]),
-);
-
-const vscode = [];
-const vscodeMappings = [
-  ...genericMappings,
-  ["Emacs C-a: line start", KEY.a, ["control"], ["shift"], [{ key: KEY.left, modifiers: ["command"] }]],
-  ["Emacs C-e: line end", KEY.e, ["control"], ["shift"], [{ key: KEY.right, modifiers: ["command"] }]],
-  ["Emacs C-[: escape", KEY.openBracket, ["control"], [], [{ key: KEY.escape }]],
-  ["Emacs C-g: escape", KEY.g, ["control"], [], [{ key: KEY.escape }]],
-];
-for (const mapping of vscodeMappings) vscode.push(...remapShortcuts(...mapping, "vscode"));
-
-function officeTriggers(bundle) {
-  return [
-    ...remapShortcuts("Emacs C-a: document line start", KEY.a, ["control"], ["shift"], [{ key: KEY.home }], `office:${bundle}`),
-    ...remapShortcuts("Emacs C-e: document line end", KEY.e, ["control"], ["shift"], [{ key: KEY.end }], `office:${bundle}`),
-  ];
+const modifierAliases = { cmd: "command", ctrl: "control" };
+const keyAliases = {",":"comma",".":"period","=":"equal","-":"minus","'":"quote",";":"semicolon","`":"backtick","/":"slash"};
+function parseShortcut(value) {
+  if (typeof value !== "string") throw new Error("Shortcut must be a string");
+  const parts = value.split("+");
+  const keyName = parts.pop();
+  const key = KEY[keyAliases[keyName] ?? keyName];
+  if (!Number.isInteger(key)) throw new Error(`Unknown key in shortcut: ${value}`);
+  const modifiers = parts.flatMap(part => part === "hyper"
+    ? ["control", "option", "command"] : [modifierAliases[part] ?? part]);
+  if (modifiers.some(mod => !(mod in MOD))) throw new Error(`Unknown modifier in shortcut: ${value}`);
+  if (new Set(modifiers).size !== modifiers.length) throw new Error(`Repeated modifier in shortcut: ${value}`);
+  return { key, modifiers, flags: flags(modifiers) };
 }
-const eclipse = [
-  ...remapShortcuts("Emacs C-a: line start", KEY.a, ["control"], ["shift"], [{ key: KEY.left, modifiers: ["command"] }], "eclipse"),
-  ...remapShortcuts("Emacs C-e: line end", KEY.e, ["control"], ["shift"], [{ key: KEY.right, modifiers: ["command"] }], "eclipse"),
-];
+function compileBinding(chord, id) {
+  const definition = actions[id];
+  if (!Object.hasOwn(actions, id)) throw new Error(`Unknown action: ${id}`);
+  const input = parseShortcut(chord);
+  return shortcut(definition.name, input.key, input.flags, definition.build());
+}
+function compileRemap([name, from, optional, output], group = "global", conditional = false) {
+  const input = parseShortcut(from);
+  for (const modifier of optional) {
+    if (!Object.hasOwn(MOD, modifier)) throw new Error(`Unknown optional modifier: ${modifier}`);
+  }
+  const steps = output.map(value => parseShortcut(value));
+  const remap = conditional ? conditionalRemapShortcuts : remapShortcuts;
+  return remap(name, input.key, input.modifiers, optional, steps, group);
+}
+
+// Order intentionally matches the previous preset, including stable trigger UUIDs.
+global.push(compileBinding(config.launcher.shortcut, "toggleLauncher"));
+for (const [chord, app] of Object.entries(config.apps)) {
+  const input = parseShortcut(chord);
+  global.push(shortcut(`Open ${app}`, input.key, input.flags,
+    launch(config.appPaths[app] ?? `/Applications/${app}.app`)));
+}
+for (const [chord, id] of Object.entries(config.bindings)) global.push(compileBinding(chord, id));
+for (const [name, secondKey, output] of config.editing.sequences) {
+  if (!/^[a-z]$/.test(secondKey)) throw new Error(`Invalid sequence key: ${secondKey}`);
+  const target = parseShortcut(output);
+  for (const released of [false, true]) {
+    global.push(keySequence(name, secondKey, actionShortcut(target.modifiers, target.key), released));
+  }
+}
+for (const mapping of config.editing.generic) global.push(...compileRemap(mapping, "global", true));
+for (const mapping of config.editing.globalExtra) {
+  global.push(...compileRemap(mapping, "global", mapping[4] !== "always"));
+}
+const vscode = [...config.editing.generic, ...config.editing.vscodeExtra]
+  .flatMap(mapping => compileRemap(mapping, "vscode"));
+function officeTriggers(bundle) {
+  return config.editing.office.flatMap(mapping => compileRemap(mapping, `office:${bundle}`));
+}
+const eclipse = config.editing.eclipse.flatMap(mapping => compileRemap(mapping, "eclipse"));
 
 function jumpPassthroughTriggers(bundle) {
   return global
     .filter((trigger) => {
+      if (!config.jumpDesktop.passThroughOtherShortcuts) return false;
       if (trigger.BTTTriggerType === 624) return true;
       if (trigger.BTTTriggerType !== 0) return false;
 
       const isCapsLockHyper = trigger.BTTShortcutKeyCode === 1004;
       const usesHyper = (trigger.BTTShortcutModifierKeys & HYPER) === HYPER;
-      return !isCapsLockHyper && !usesHyper;
+      return !config.jumpDesktop.keepHyperShortcuts || (!isCapsLockHyper && !usesHyper);
     })
     .map((trigger) => ({
       ...structuredClone(trigger),
@@ -455,10 +414,7 @@ const preset = {
       BTTAppSpecificSettings: { BTTDisableGlobalTriggers: false },
       BTTTriggers: global,
     },
-    ...[
-      ["com.p5sys.jump.mac.viewer", "Jump Desktop"],
-      ["com.p5sys.jump.mac.viewer.web", "Jump Desktop Web"],
-    ].map(([bundle, name]) => ({
+    ...Object.entries(config.jumpDesktop.apps).map(([bundle, name]) => ({
       BTTAppBundleIdentifier: bundle,
       BTTAppName: name,
       BTTAppAutoInvertIcon: 1,
@@ -473,7 +429,7 @@ const preset = {
       BTTAppAutoInvertIcon: 1,
       BTTTriggers: vscode,
     },
-    ...["com.microsoft.Excel", "com.microsoft.Powerpoint", "com.microsoft.Word"].map((bundle) => ({
+    ...config.officeApps.map((bundle) => ({
       BTTAppBundleIdentifier: bundle,
       BTTAppName: bundle.split(".").at(-1),
       BTTAppAutoInvertIcon: 1,
@@ -503,6 +459,34 @@ for (const section of preset.BTTPresetContent) {
   if (new Set(chords).size !== chords.length) throw new Error(`Duplicate keyboard shortcut in ${section.BTTAppName}`);
 }
 
+// Build the single-file BTT plugin from the same human-readable settings.
+const directorySettings = config.launcher.directories;
+if (!Number.isInteger(directorySettings.maxResults) || directorySettings.maxResults < 1 || directorySettings.maxResults > 100) {
+  throw new Error("launcher.directories.maxResults must be between 1 and 100");
+}
+function directoryPaths(paths) {
+  if (!Array.isArray(paths) || paths.some(path => typeof path !== "string" || !(path === "~" || path.startsWith("~/") || path.startsWith("/")))) {
+    throw new Error("Directory search paths must be absolute or start with ~/");
+  }
+  return paths.map(path => path === "~" ? homedir() : path.startsWith("~/") ? resolve(homedir(), path.slice(2)) : resolve(path));
+}
+const searchFolders = directoryPaths(directorySettings.searchFolders);
+if (!searchFolders.length) throw new Error("Specify at least one directory search folder");
+const pluginConfiguration = Buffer.from(JSON.stringify({
+  launcherID: config.launcher.id,
+  searchFolders,
+  excludedFolders: directoryPaths(directorySettings.excludedFolders),
+  maxResults: directorySettings.maxResults,
+})).toString("base64");
+const pluginSources = resolve(here, "plugins");
+const generatedPlugins = resolve(here, "generated-plugins");
+mkdirSync(generatedPlugins, { recursive: true });
+for (const entry of readdirSync(pluginSources, { withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith(".swift")) continue;
+  const source = readFileSync(resolve(pluginSources, entry.name), "utf8")
+    .replaceAll("__DOTFILES_DIRECTORY_SEARCH_CONFIG__", pluginConfiguration);
+  writeFileSync(resolve(generatedPlugins, entry.name), source);
+}
 writeFileSync(output, `${JSON.stringify(preset, null, 2)}\n`);
 console.log(`Wrote ${output}`);
 console.log(`${global.length} global, ${vscode.length} VS Code, 4 per Office app, ${eclipse.length} Eclipse triggers`);

@@ -17,18 +17,22 @@ generator="$repo_dir/.bettertouchtool/generate-preset.mjs"
 preset="$repo_dir/.bettertouchtool/dotfiles-unified.bttpreset"
 indicator_source="$repo_dir/.bettertouchtool/caffeinate-indicator.swift"
 indicator_binary="$repo_dir/.bettertouchtool/caffeinate-indicator"
+plugin_sources="$repo_dir/.bettertouchtool/plugins"
+generated_plugins="$repo_dir/.bettertouchtool/generated-plugins"
+plugin_header="/Applications/BetterTouchTool.app/Contents/Resources/BTTSwiftPluginHeader.h"
+plugin_dir="$HOME/Library/Application Support/BetterTouchTool/Plugins"
 bttcli="/Applications/BetterTouchTool.app/Contents/SharedSupport/bin/bttcli"
 socket="/tmp/com.hegenberg.BetterTouchTool.sock"
 legacy_autoload="$HOME/.btt_autoload_preset.json"
 
 node "$generator"
 
-if [[ ! -x "$indicator_binary" ]] || [[ "$indicator_source" -nt "$indicator_binary" ]]; then
-  /usr/bin/swiftc -O "$indicator_source" -o "$indicator_binary"
-fi
-
 if [[ "${1:-}" == "--generate-only" ]]; then
   exit 0
+fi
+
+if [[ ! -x "$indicator_binary" ]] || [[ "$indicator_source" -nt "$indicator_binary" ]]; then
+  /usr/bin/swiftc -O "$indicator_source" -o "$indicator_binary"
 fi
 
 if [[ -L "$legacy_autoload" ]] &&
@@ -50,7 +54,29 @@ EOF
   exit 1
 fi
 
+# Use the source list so stale generated files are never installed.
+shopt -s nullglob
+# Validate each plugin independently; different plugins may reuse Swift type names.
+# Check all of them before changing the running preset or installing any plugin.
+for plugin_source in "$plugin_sources"/*.swift; do
+  [[ -f "$plugin_source" && ! -L "$plugin_source" ]] || continue
+  plugin_name="${plugin_source##*/}"
+  /usr/bin/swiftc -typecheck -import-objc-header "$plugin_header" "$generated_plugins/$plugin_name"
+done
+
 "$bttcli" import_preset path="$preset" replaceExisting=true
+
+for plugin_source in "$plugin_sources"/*.swift; do
+  [[ -f "$plugin_source" && ! -L "$plugin_source" ]] || continue
+  plugin_name="${plugin_source##*/}"
+  plugin="$generated_plugins/$plugin_name"
+  installed_plugin="$plugin_dir/$plugin_name"
+  if [[ ! -f "$installed_plugin" ]] || ! cmp -s "$plugin" "$installed_plugin"; then
+    mkdir -p "$plugin_dir"
+    install -m 644 "$plugin" "$installed_plugin"
+    echo "Installed $plugin_name. Accept BTT's Compile & Load / Load prompts if shown."
+  fi
+done
 
 caffeinate_label="com.mnewt.bettertouchtool.caffeinate"
 indicator_label="com.mnewt.bettertouchtool.caffeinate-indicator"

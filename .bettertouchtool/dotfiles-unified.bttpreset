@@ -54,15 +54,15 @@
           "BTTTriggerTypeDescription": "Alfred replacement: toggle BTT Launcher",
           "BTTGestureNotes": "Alfred replacement: toggle BTT Launcher",
           "BTTNotesInsteadOfDescription": 1,
-          "BTTUUID": "C9B116BE-DCE1-5484-A9FF-9E85EBA1CE6C",
+          "BTTUUID": "05C18D5F-0215-53B9-BAFB-095BDA8976D8",
           "BTTEnabled": 1,
           "BTTEnabled2": 1,
           "BTTTriggerOnDown": 1,
           "BTTShortcutKeyCode": 49,
-          "BTTShortcutModifierKeys": 524288,
+          "BTTShortcutModifierKeys": 1048576,
           "BTTLayoutIndependentChar": "SPACE",
-          "BTTShortcutAdvancedModifierKeys": "524320",
-          "BTTAdditionalConfiguration": "524320",
+          "BTTShortcutAdvancedModifierKeys": "1048584",
+          "BTTAdditionalConfiguration": "1048584",
           "BTTShortcutScope": 0,
           "BTTAutoAdaptToKeyboardLayout": 0,
           "BTTActionsToExecute": [
@@ -1141,6 +1141,30 @@
         {
           "BTTTriggerType": 0,
           "BTTTriggerClass": "BTTTriggerTypeKeyboardShortcut",
+          "BTTTriggerTypeDescription": "Clipboard: copy active path or URL",
+          "BTTGestureNotes": "Clipboard: copy active path or URL",
+          "BTTNotesInsteadOfDescription": 1,
+          "BTTUUID": "4661F13E-CA9B-5637-A82F-1F936D700234",
+          "BTTEnabled": 1,
+          "BTTEnabled2": 1,
+          "BTTTriggerOnDown": 1,
+          "BTTShortcutKeyCode": 8,
+          "BTTShortcutModifierKeys": 1966080,
+          "BTTLayoutIndependentChar": "c",
+          "BTTShortcutAdvancedModifierKeys": "1974314",
+          "BTTAdditionalConfiguration": "1974314",
+          "BTTShortcutScope": 0,
+          "BTTAutoAdaptToKeyboardLayout": 0,
+          "BTTActionsToExecute": [
+            {
+              "BTTPredefinedActionType": 280,
+              "BTTGenericActionConfig2": "com.bttuserplugin.swift.copypathaction"
+            }
+          ]
+        },
+        {
+          "BTTTriggerType": 0,
+          "BTTTriggerClass": "BTTTriggerTypeKeyboardShortcut",
           "BTTTriggerTypeDescription": "System: toggle caffeinate",
           "BTTGestureNotes": "System: toggle caffeinate",
           "BTTNotesInsteadOfDescription": 1,
@@ -1159,7 +1183,7 @@
             {
               "BTTPredefinedActionType": 206,
               "BTTShellTaskActionConfig": "/bin/bash:::-c:::-:::",
-              "BTTShellTaskActionScript": "label=\"com.mnewt.bettertouchtool.caffeinate\"\nservice=\"gui/${UID}/$label\"\nindicator_label=\"com.mnewt.bettertouchtool.caffeinate-indicator\"\nindicator_service=\"gui/${UID}/$indicator_label\"\nindicator_binary=\"/Users/mn/code/dotfiles/.bettertouchtool/caffeinate-indicator\"\nif /bin/launchctl print \"$service\" >/dev/null 2>&1; then\n  /bin/launchctl remove \"$label\"\n  /bin/launchctl remove \"$indicator_label\" >/dev/null 2>&1 || true\n  osascript -e 'display notification \"Sleep enabled\" with title \"BetterTouchTool\"'\nelse\n  /bin/launchctl submit -l \"$label\" -- /usr/bin/caffeinate -dimsu\n  if /bin/launchctl print \"$service\" >/dev/null 2>&1; then\n    /bin/launchctl remove \"$indicator_label\" >/dev/null 2>&1 || true\n    /bin/launchctl submit -l \"$indicator_label\" -- \"$indicator_binary\"\n    if /bin/launchctl print \"$indicator_service\" >/dev/null 2>&1; then\n      osascript -e 'display notification \"Sleep disabled\" with title \"BetterTouchTool\"'\n    else\n      osascript -e 'display notification \"Sleep disabled, but indicator failed\" with title \"BetterTouchTool\"'\n    fi\n  else\n    osascript -e 'display notification \"Could not start caffeinate\" with title \"BetterTouchTool\"'\n    exit 1\n  fi\nfi"
+              "BTTShellTaskActionScript": "set -- '/Users/mn/code/dotfiles/.bettertouchtool/caffeinate-indicator'\n#!/usr/bin/env bash\nlabel=\"com.mnewt.bettertouchtool.caffeinate\"\nservice=\"gui/${UID}/$label\"\nindicator_label=\"com.mnewt.bettertouchtool.caffeinate-indicator\"\nindicator_service=\"gui/${UID}/$indicator_label\"\nindicator_binary=\"$1\"\nif /bin/launchctl print \"$service\" >/dev/null 2>&1; then\n  /bin/launchctl remove \"$label\"\n  /bin/launchctl remove \"$indicator_label\" >/dev/null 2>&1 || true\n  osascript -e 'display notification \"Sleep enabled\" with title \"BetterTouchTool\"'\nelse\n  /bin/launchctl submit -l \"$label\" -- /usr/bin/caffeinate -dimsu\n  if /bin/launchctl print \"$service\" >/dev/null 2>&1; then\n    /bin/launchctl remove \"$indicator_label\" >/dev/null 2>&1 || true\n    /bin/launchctl submit -l \"$indicator_label\" -- \"$indicator_binary\"\n    if /bin/launchctl print \"$indicator_service\" >/dev/null 2>&1; then\n      osascript -e 'display notification \"Sleep disabled\" with title \"BetterTouchTool\"'\n    else\n      osascript -e 'display notification \"Sleep disabled, but indicator failed\" with title \"BetterTouchTool\"'\n    fi\n  else\n    osascript -e 'display notification \"Could not start caffeinate\" with title \"BetterTouchTool\"'\n    exit 1\n  fi\nfi\n"
             }
           ]
         },
@@ -3250,15 +3274,15 @@
           "BTTTriggerTypeDescription": "Pass through: Alfred replacement: toggle BTT Launcher",
           "BTTGestureNotes": "Pass through in Jump Desktop: Alfred replacement: toggle BTT Launcher",
           "BTTNotesInsteadOfDescription": 1,
-          "BTTUUID": "E6AC648A-004A-54F4-A06F-E7F1692FD267",
+          "BTTUUID": "9569469C-2479-551E-A6CD-23311393B5FD",
           "BTTEnabled": 0,
           "BTTEnabled2": 0,
           "BTTTriggerOnDown": 1,
           "BTTShortcutKeyCode": 49,
-          "BTTShortcutModifierKeys": 524288,
+          "BTTShortcutModifierKeys": 1048576,
           "BTTLayoutIndependentChar": "SPACE",
-          "BTTShortcutAdvancedModifierKeys": "524320",
-          "BTTAdditionalConfiguration": "524320",
+          "BTTShortcutAdvancedModifierKeys": "1048584",
+          "BTTAdditionalConfiguration": "1048584",
           "BTTShortcutScope": 0,
           "BTTAutoAdaptToKeyboardLayout": 0,
           "BTTActionsToExecute": [
@@ -5358,15 +5382,15 @@
           "BTTTriggerTypeDescription": "Pass through: Alfred replacement: toggle BTT Launcher",
           "BTTGestureNotes": "Pass through in Jump Desktop: Alfred replacement: toggle BTT Launcher",
           "BTTNotesInsteadOfDescription": 1,
-          "BTTUUID": "8EA2E3F3-82D9-5E42-B59E-EA86AFC50C2D",
+          "BTTUUID": "5B7092BB-9A77-5F17-8736-3AA94D833BC8",
           "BTTEnabled": 0,
           "BTTEnabled2": 0,
           "BTTTriggerOnDown": 1,
           "BTTShortcutKeyCode": 49,
-          "BTTShortcutModifierKeys": 524288,
+          "BTTShortcutModifierKeys": 1048576,
           "BTTLayoutIndependentChar": "SPACE",
-          "BTTShortcutAdvancedModifierKeys": "524320",
-          "BTTAdditionalConfiguration": "524320",
+          "BTTShortcutAdvancedModifierKeys": "1048584",
+          "BTTAdditionalConfiguration": "1048584",
           "BTTShortcutScope": 0,
           "BTTAutoAdaptToKeyboardLayout": 0,
           "BTTActionsToExecute": [
