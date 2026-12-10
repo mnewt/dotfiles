@@ -110,9 +110,9 @@ Unchanged files are not replaced, avoiding unnecessary reload prompts.
 `--generate-only` stages the sources without installing or compiling them.
 Keep plugin filenames and their `BTT-Plugin-Identifier` comments stable.
 
-The included Code Launcher adds Launcher results; Copy Path / URL is an action
-that must be assigned to a shortcut or other trigger in BTT. Installing an action
-plugin does not automatically choose a keyboard binding for it.
+Copy Path / URL is an action that must be assigned to a shortcut or other trigger
+in BTT. Installing an action plugin does not automatically choose a keyboard
+binding for it.
 
 Copy Path / URL is locally patched for Firefox: it reads the nested address-bar
 combo box or page URL through Accessibility, rather than relying on the gallery
